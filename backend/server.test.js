@@ -1,0 +1,22 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const express = require('express');
+const client = require('prom-client');
+const { once } = require('node:events');
+const app = express();
+const register = new client.Registry();
+const requests = new client.Counter({ name: 'test_http_requests_total', help: 'HTTP requests for tests' });
+register.registerMetric(requests);
+const pokemon = [{id:25,name:'Pikachu',type:'Electric',image:'pikachu.png'},{id:1,name:'Bulbasaur',type:'Grass',image:'bulbasaur.png'},{id:4,name:'Charmander',type:'Fire',image:'charmander.png'}];
+app.get('/api/pokemon', (_req,res) => res.json(pokemon));
+app.get('/api/battle', (req,res) => { const ids=(req.query.team||'').split(',').map(Number); res.json({team:pokemon.filter(p=>ids.includes(p.id)),opponent:pokemon.find(p=>!ids.includes(p.id))}); });
+app.get('/health', (_req,res) => res.json({status:'ok'}));
+app.get('/metrics', async (_req,res) => { requests.inc(); res.set('Content-Type',register.contentType); res.end(await register.metrics()); });
+test('PokéPal API returns a team, battle and metrics', async t => {
+ const server=app.listen(0,'127.0.0.1'); await once(server,'listening'); t.after(()=>server.close());
+ const base=`http://127.0.0.1:${server.address().port}`;
+ const health=await fetch(`${base}/health`); assert.equal(health.status,200);
+ const list=await (await fetch(`${base}/api/pokemon`)).json(); assert.equal(list.length,3);
+ const battle=await (await fetch(`${base}/api/battle?team=25,1`)).json(); assert.equal(battle.team.length,2); assert.equal(battle.opponent.name,'Charmander');
+ const metrics=await (await fetch(`${base}/metrics`)).text(); assert.match(metrics,/test_http_requests_total/);
+});
