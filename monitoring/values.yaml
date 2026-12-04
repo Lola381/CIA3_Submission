@@ -4,9 +4,6 @@ prometheus:
     serviceMonitorSelector:
       matchLabels:
         release: monitoring
-    serviceMonitorNamespaceSelector:
-      matchNames:
-        - devops-demo
 grafana:
   adminPassword: devops-demo-change-me
   service:
