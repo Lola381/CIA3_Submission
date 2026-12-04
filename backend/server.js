@@ -20,7 +20,9 @@ app.get('/api/pokemon', (_req,res) => res.json(pokemon));
 app.get('/api/battle', (req,res) => { const ids = (req.query.team || '').split(',').map(Number).filter(Boolean); const team = pokemon.filter(p => ids.includes(p.id)); const choices = pokemon.filter(p => !ids.includes(p.id)); res.json({team,opponent:choices[Math.floor(Math.random()*choices.length)] || pokemon[0]}); });
 app.get('/health', (_req,res) => res.json({status:'ok'}));
 app.get('/metrics', async (_req,res) => { res.set('Content-Type',register.contentType); res.end(await register.metrics()); });
-const publicDir = process.env.PUBLIC_DIR || path.resolve(__dirname, '../frontend/dist');
+const buildPublicDir = path.resolve(__dirname, '../frontend/dist');
+const containerPublicDir = path.resolve(__dirname, 'public');
+const publicDir = process.env.PUBLIC_DIR || (fs.existsSync(containerPublicDir) ? containerPublicDir : buildPublicDir);
 if (fs.existsSync(publicDir)) {
   app.use(express.static(publicDir));
   app.get('*', (_req,res) => res.sendFile(path.join(publicDir,'index.html')));
@@ -29,4 +31,5 @@ if (fs.existsSync(publicDir)) {
 }
 const port = process.env.PORT || 5000;
 app.listen(port,'0.0.0.0',() => console.log(`PokéPal listening on ${port}`));
+
 
